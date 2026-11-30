@@ -2,7 +2,7 @@
 
 ## Base URL and behavior
 
-The app uses `/techborrow` on local XAMPP and the domain root on the configured public host. Set the collection variable `base_url` to `http://localhost/techborrow` locally or `https://techborrow.freedev.app` for the public site.
+The app uses `/techborrow` on local XAMPP and the domain root on the configured public host. Set the collection variable `base_url` to `http://localhost/techborrow` locally or your Vercel deployment URL for the public site.
 
 These are PHP page/form routes, not JSON REST endpoints. Successful form posts typically return a redirect (302) to a page which renders a flash message. Postman may follow that redirect and show the final HTML (200). A successful response is not a JSON body. PHP session cookies are used for authenticated pages; use the same Postman cookie jar and sign in before protected requests. Role checks redirect unauthorized users rather than returning a JSON 401/403.
 

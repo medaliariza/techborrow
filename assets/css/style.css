@@ -75,26 +75,31 @@ body {
 .auth-body {
     min-height: 100vh;
     background:
-        radial-gradient(ellipse at 12% 0%, rgba(39, 110, 241, 0.09), transparent 34rem),
+        linear-gradient(135deg, rgba(237, 243, 249, 0.96), rgba(249, 251, 254, 0.96)),
         var(--tb-page);
 }
 
 .auth-card {
     width: min(1124px, 92vw);
     min-height: min(656px, calc(100vh - 48px));
-    border: 1px solid var(--tb-border);
+    margin: 0;
+    border: 0;
     border-radius: 28px;
     overflow: hidden;
     background: var(--tb-surface);
     box-shadow: 0 24px 70px rgba(19, 43, 75, 0.14);
 }
 
+.auth-card.row {
+    --bs-gutter-x: 0;
+}
+
 .auth-panel-left {
     background:
         radial-gradient(circle at 100% 0%, rgba(98, 158, 255, 0.28), transparent 18rem),
-        linear-gradient(145deg, #132b4b, #174d89);
+        linear-gradient(145deg, #153d75, #1a568f);
     color: #fff;
-    padding: 3.75rem;
+    padding: 4.25rem;
     align-items: center;
 }
 
@@ -105,7 +110,8 @@ body {
 }
 
 .auth-panel-left h1 {
-    font-size: 2.8rem;
+    font-size: 3rem;
+    line-height: 1.05;
 }
 
 .auth-panel-left p {
@@ -117,7 +123,10 @@ body {
 }
 
 .auth-panel-right {
-    padding: 3rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 3.25rem 3.75rem;
 }
 
 .auth-panel-right h2 {
@@ -145,12 +154,14 @@ body {
 
 .auth-panel-right .form-control,
 .auth-panel-right .form-select {
-    min-height: 52px;
+    min-height: 58px;
+    border-radius: 11px;
 }
 
 .auth-panel-right button[type="submit"] {
-    min-height: 46px;
-    font-weight: 650;
+    min-height: 50px;
+    border-radius: 11px;
+    font-weight: 750;
 }
 
 .sidebar {

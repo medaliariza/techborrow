@@ -4,8 +4,8 @@
 
 - **Title:** TechBorrow - Technical Equipment Borrowing and Inventory System
 - **Repository:** https://github.com/medaliariza/techborrow
-- **Website:** https://techborrow.freedev.app/ (the host responds, but the live student request page currently reports a database connection error; verify the DB setup and redeploy before treating the site as ready).
-- **Android installer:** `TechBorrow.apk` in the repository root, also downloadable from `/download-apk.php` after deployment.
+- **Website:** Vercel deployment URL (set in the Vercel project).
+- **Android installer:** `TechBorrow.apk` in the repository root. The login and registration pages link directly to this file, served as a download on Vercel.
 - **API documentation and Postman collection:** `docs/API-AND-POSTMAN.md` and `docs/TechBorrow.postman_collection.json`
 - **Testing and QA:** `docs/TechBorrow-QA-Test-Plan.pdf` (30 sample test cases; cases are proposed and marked Not Run until executed).
 - **Presentation:** Open `docs/TechBorrow-Presentation.html` in a browser. Replace the presenter and member placeholders before presenting.
@@ -29,8 +29,8 @@ These are predictable, non-production demo credentials. Do not use them on a pub
 3. Create a database named `techborrow_db`, then import `database/techborrow_db.sql`.
 4. Optionally import `docs/demo-accounts.sql` to add the sample logins.
 5. Open `http://localhost/techborrow/` and sign in.
-6. To deploy, configure the FTP GitHub Actions secrets and upload `config/database.local.php` to the host using `config/database.local.php.example`. This local-only file must contain the host, database name, username, and rotated password. It is intentionally excluded from deployment and must never be committed.
-7. The workflow deploys to `/htdocs/` for the public root URL. `BASE_URL` is `/techborrow` on localhost and empty on the public domain.
+6. Connect the GitHub repository to Vercel and configure production database access for the deployment. Keep database credentials out of Git and use rotated credentials.
+7. `BASE_URL` is `/techborrow` on localhost and empty on the public domain.
 
 ## Submission checklist
 

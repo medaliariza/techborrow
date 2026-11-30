@@ -44,7 +44,6 @@ $dexRoot = Join-Path $buildRoot 'dex'
 New-Item -ItemType Directory -Force -Path $generatedRoot, $classesRoot, $dexRoot | Out-Null
 
 $aapt = Join-Path $buildTools 'aapt.exe'
-$java = Join-Path $env:JAVA_HOME 'bin\java.exe'
 $javac = Join-Path $env:JAVA_HOME 'bin\javac.exe'
 $jar = Join-Path $env:JAVA_HOME 'bin\jar.exe'
 $aaptResources = Join-Path $buildRoot 'resources.ap_'

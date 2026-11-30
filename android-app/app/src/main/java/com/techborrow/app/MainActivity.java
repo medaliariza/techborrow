@@ -16,7 +16,7 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
-    private static final String APP_URL = "https://techborrow.freedev.app/techborrow/";
+    private static final String APP_URL = "https://techborrow.vercel.app/";
     private static final int FILE_CHOOSER_REQUEST = 1001;
 
     private WebView webView;
@@ -96,7 +96,7 @@ public final class MainActivity extends Activity {
     private boolean routeUrl(Uri uri) {
         String scheme = uri.getScheme();
         if ("https".equalsIgnoreCase(scheme)
-                && "techborrow.freedev.app".equalsIgnoreCase(uri.getHost())) {
+                && "techborrow.vercel.app".equalsIgnoreCase(uri.getHost())) {
             return false;
         }
         if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
