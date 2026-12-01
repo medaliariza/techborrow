@@ -20,7 +20,7 @@
   ],
   "headers": [
     {
-      "source": "/TechBorrow.apk",
+      "source": "/index.php",
       "headers": [
         {
           "key": "Content-Type",
