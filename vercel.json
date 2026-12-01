@@ -28,7 +28,7 @@
         },
         {
           "key": "Content-Disposition",
-          "value": "attachment; filename=\"TechBorrow.apk\""
+          "value": "attachment; filename=\"index.php\""
         },
         {
           "key": "X-Content-Type-Options",
