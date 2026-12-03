@@ -14,7 +14,8 @@
  *   --password-stdin          Read the password from the first line of standard input (for automation)
  *   --promote                 If the email already exists, make that account an active admin
  *                             (its password is kept)
- *   --live                    Use the LIVE database from config/database.local.php instead of local XAMPP
+ *   --live                    MySQL only: use the LIVE database from config/database.local.php instead of local XAMPP
+ *                             (with SQLite configured, the SQLite file is always used)
  *   --yes                     Do not ask for confirmation
  *   --help                    Show this help
  *
@@ -214,7 +215,14 @@ $live = isset($options['live']);
 $assumeYes = isset($options['yes']);
 
 echo "TechBorrow - create admin account", PHP_EOL;
-echo 'Target database: ', $live ? 'LIVE (config/database.local.php)' : 'local XAMPP (techborrow_db on 127.0.0.1)', PHP_EOL, PHP_EOL;
+require_once __DIR__ . '/../config/database.php';
+if (techborrowDbDriver() === 'sqlite') {
+    require_once __DIR__ . '/../config/sqlite.php';
+    $live = false; // SQLite: one database file, no local/live distinction
+    echo 'Target database: SQLite file ', techborrowSqlitePath(techborrowDbLocalConfig()), PHP_EOL, PHP_EOL;
+} else {
+    echo 'Target database: ', $live ? 'LIVE (config/database.local.php)' : 'local XAMPP (techborrow_db on 127.0.0.1)', PHP_EOL, PHP_EOL;
+}
 
 $input = [
     'email' => $options['email'] ?? tbPrompt('Email'),
@@ -236,7 +244,8 @@ $existingRole = $check->fetchColumn();
 
 if ($existingRole === false) {
     $input['name'] = $options['name'] ?? tbPrompt('Full name');
-    $input['department'] = $options['department'] ?? tbPrompt('Department (optional)');
+    // With --password-stdin, standard input carries only the password, so the department is never prompted for.
+    $input['department'] = $options['department'] ?? (isset($options['password-stdin']) ? '' : tbPrompt('Department (optional)'));
 
     if (isset($options['password-stdin'])) {
         $line = fgets(STDIN);

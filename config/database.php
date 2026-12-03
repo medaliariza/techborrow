@@ -5,6 +5,14 @@ function getDbConnection(): PDO
     static $pdo = null;
 
     if ($pdo === null) {
+        // Optional SQLite mode: config/database.local.php with 'driver' => 'sqlite' (see config/sqlite.php).
+        // When it is not set, the MySQL logic below runs exactly as before.
+        if (techborrowDbDriver() === 'sqlite') {
+            require_once __DIR__ . '/sqlite.php';
+            $pdo = techborrowSqliteConnect(techborrowDbLocalConfig());
+            return $pdo;
+        }
+
         $requestHost = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
         $isLocal = in_array($requestHost, ['localhost', '127.0.0.1'], true);
 
@@ -50,4 +58,23 @@ function getDbConnection(): PDO
     }
 
     return $pdo;
+}
+
+/** Returns the array in config/database.local.php, or null when the file is missing or invalid. */
+function techborrowDbLocalConfig(): ?array
+{
+    static $config = false;
+    if ($config === false) {
+        $file = __DIR__ . '/database.local.php';
+        $loaded = is_file($file) ? require $file : null;
+        $config = is_array($loaded) ? $loaded : null;
+    }
+    return $config;
+}
+
+/** 'sqlite' when config/database.local.php sets 'driver' => 'sqlite'; otherwise 'mysql'. */
+function techborrowDbDriver(): string
+{
+    $config = techborrowDbLocalConfig();
+    return strtolower(trim((string) ($config['driver'] ?? 'mysql'))) === 'sqlite' ? 'sqlite' : 'mysql';
 }

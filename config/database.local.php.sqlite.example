@@ -1,0 +1,15 @@
+<?php
+/**
+ * SQLite configuration. Copy to config/database.local.php to run TechBorrow on SQLite
+ * (for servers without MySQL). Then create the database file:  php scripts/init-sqlite.php
+ *
+ * 'path' may be absolute or relative to the project root. Prefer a folder OUTSIDE the
+ * public web root (e.g. /home/youruser/techborrow-data/techborrow.sqlite). The web server
+ * user needs write access to the FILE and to its FOLDER (SQLite creates -wal/-shm files).
+ * If you keep it inside the project, database/ is protected by database/.htaccess on Apache;
+ * on Nginx add a rule that denies access to it.
+ */
+return [
+    'driver' => 'sqlite',
+    'path' => 'database/techborrow.sqlite',
+];

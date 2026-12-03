@@ -7,7 +7,8 @@
  * emulator (10.0.2.2) or a phone on the LAN (192.168.x.x) would therefore be sent
  * to the remote production database. In development mode the API connects to the
  * local XAMPP database configured in api/config/api.php instead; in production it
- * reuses the existing getDbConnection() unchanged.
+ * reuses the existing getDbConnection() unchanged. With SQLite configured, getDbConnection()
+ * is always used.
  */
 
 if (!defined('TECHBORROW_API')) {
@@ -19,6 +20,12 @@ function apiDb(): PDO
 {
     static $pdo = null;
     if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+
+    // SQLite mode (config/database.local.php 'driver' => 'sqlite'): one database file for every environment.
+    if (techborrowDbDriver() === 'sqlite') {
+        $pdo = getDbConnection();
         return $pdo;
     }
 

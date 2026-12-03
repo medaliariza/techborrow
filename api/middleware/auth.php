@@ -55,10 +55,14 @@ function apiIssueToken(PDO $db, int $userId, ?string $deviceName): array
         $revoke->execute($excess);
     }
 
-    $row = $db->prepare('SELECT token_id, created_at, expires_at, TIMESTAMPDIFF(SECOND, NOW(), expires_at) AS expires_in FROM api_tokens WHERE token_id = :id');
+    $row = $db->prepare('SELECT token_id, created_at, expires_at, NOW() AS now_at FROM api_tokens WHERE token_id = :id');
     $row->execute(['id' => $tokenId]);
+    $token = $row->fetch();
+    // Seconds until expiry, measured on the database clock (portable: MySQL and SQLite).
+    $token['expires_in'] = max(0, strtotime((string) $token['expires_at']) - strtotime((string) $token['now_at']));
+    unset($token['now_at']);
 
-    return [$plain, $row->fetch()];
+    return [$plain, $token];
 }
 
 /**

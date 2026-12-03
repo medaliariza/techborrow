@@ -1,0 +1,5 @@
+# Local / machine-specific files (never commit secrets or databases)
+database/*.sqlite
+database/*.sqlite-wal
+database/*.sqlite-shm
+api/config/api.local.php

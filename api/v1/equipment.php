@@ -35,8 +35,9 @@ function apiEquipmentIndex(): void
     $sql = TECHBORROW_EQUIPMENT_SELECT . ' WHERE e.status != "archived"';
     $params = [];
     if ($search !== '') {
-        $sql .= ' AND (e.name LIKE :search_name OR e.equipment_code LIKE :search_code OR c.name LIKE :search_category)';
-        $like = '%' . addcslashes($search, '%_\\') . '%';
+        $sql .= " AND (e.name LIKE :search_name ESCAPE '!' OR e.equipment_code LIKE :search_code ESCAPE '!' OR c.name LIKE :search_category ESCAPE '!')";
+        // Treat % and _ typed by the user literally. '!' is used as the escape character because it works the same in MySQL and SQLite.
+        $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search) . '%';
         $params['search_name'] = $like;
         $params['search_code'] = $like;
         $params['search_category'] = $like;
