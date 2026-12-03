@@ -1,127 +1,1956 @@
 {
   "info": {
     "_postman_id": "bc00b78d-a086-4edf-9b57-7a42a230b932",
-    "name": "TechBorrow Form Workflows",
-    "description": "Session-based PHP form endpoints. These handlers redirect and render HTML; they are not JSON REST APIs. Use a disposable test database. Set base_url and sign in before protected requests.",
+    "name": "TechBorrow",
+    "description": "1) Mobile REST API v1: JSON endpoints with bearer-token auth (api/v1). 2) Web form workflows: the original session-based PHP form handlers (HTML + redirects). Set base_url, email and password. Use a disposable/local database: many requests change data.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    { "key": "base_url", "value": "http://localhost/techborrow", "type": "string" },
-    { "key": "email", "value": "demo.instructor@example.test", "type": "string" },
-    { "key": "password", "value": "BorrowDemo#2026", "type": "string" },
-    { "key": "equipment_id", "value": "1", "type": "string" },
-    { "key": "request_id", "value": "1", "type": "string" },
-    { "key": "transaction_id", "value": "1", "type": "string" }
-  ],
   "item": [
     {
-      "name": "Sign in (form)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
-            { "key": "email", "value": "{{email}}", "type": "text" },
-            { "key": "password", "value": "{{password}}", "type": "text" }
+      "name": "Mobile REST API v1 (JSON, bearer token)",
+      "item": [
+        {
+          "name": "Authentication",
+          "item": [
+            {
+              "name": "Login (stores token)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/auth/login",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"device_name\": \"Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                      "const json = pm.response.json();",
+                      "pm.test('Token returned', function () { pm.expect(json.data.token).to.match(/^tb_[a-f0-9]{64}$/); });",
+                      "pm.test('No password hash exposed', function () { pm.expect(pm.response.text()).to.not.include('password_hash'); });",
+                      "pm.collectionVariables.set('token', json.data.token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login - invalid credentials (401)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/auth/login",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"wrong-password\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 401', function () { pm.response.to.have.status(401); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Login - missing fields (422)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/auth/login",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 422', function () { pm.response.to.have.status(422); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Register instructor (201)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/auth/register",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"full_name\": \"Postman Test Instructor\",\n  \"email\": \"postman.{{$timestamp}}@example.test\",\n  \"department\": \"QA\",\n  \"password\": \"Sample-Pass-1\",\n  \"confirm_password\": \"Sample-Pass-1\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 201', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Me",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/auth/me",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Me - missing token (401)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/auth/me",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 401', function () { pm.response.to.have.status(401); });"
+                    ]
+                  }
+                }
+              ]
+            }
           ]
         },
-        "url": { "raw": "{{base_url}}/index.php" },
-        "description": "Public login form. Use the resulting PHP session cookie for following protected page/action requests."
-      }
-    },
-    {
-      "name": "Submit instructor borrowing request",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
-            { "key": "purpose", "value": "Postman workflow test", "type": "text" },
-            { "key": "location_room", "value": "QA Lab", "type": "text" },
-            { "key": "start_datetime", "value": "2027-01-15T09:00", "type": "text" },
-            { "key": "due_datetime", "value": "2027-01-15T12:00", "type": "text" },
-            { "key": "equipment_id[]", "value": "{{equipment_id}}", "type": "text" },
-            { "key": "quantity[]", "value": "1", "type": "text" }
+        {
+          "name": "Dashboard",
+          "item": [
+            {
+              "name": "Dashboard",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/dashboard",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "dashboard"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            }
           ]
         },
-        "url": { "raw": "{{base_url}}/actions/submit-request.php" },
-        "description": "Instructor-only. Use future dates and a currently available equipment ID; replace example dates when testing later."
-      }
-    },
-    {
-      "name": "Submit public student request",
-      "request": {
-        "method": "POST",
-        "body": {
-          "mode": "formdata",
-          "formdata": [
-            { "key": "full_name", "value": "Demo Student", "type": "text" },
-            { "key": "student_number", "value": "DEMO-STU-001", "type": "text" },
-            { "key": "email", "value": "demo.student@example.test", "type": "text" },
-            { "key": "department", "value": "DEMO", "type": "text" },
-            { "key": "purpose", "value": "Postman workflow test", "type": "text" },
-            { "key": "location_room", "value": "QA Lab", "type": "text" },
-            { "key": "start_datetime", "value": "2027-01-15T09:00", "type": "text" },
-            { "key": "due_datetime", "value": "2027-01-15T12:00", "type": "text" },
-            { "key": "equipment_id[]", "value": "{{equipment_id}}", "type": "text" },
-            { "key": "quantity[]", "value": "1", "type": "text" },
-            { "key": "photo_consent", "value": "1", "type": "text" },
-            { "key": "student_photo", "type": "file", "src": "" }
+        {
+          "name": "Equipment",
+          "item": [
+            {
+              "name": "List equipment",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/equipment",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "equipment"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                      "const d = pm.response.json().data; if (d.length) { pm.collectionVariables.set('equipment_id', d[0].equipment_id); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Search equipment",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/equipment?search=projector&requestable_only=1",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "equipment"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "projector"
+                    },
+                    {
+                      "key": "requestable_only",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Equipment details (now)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/equipment/{{equipment_id}}",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "equipment",
+                    "{{equipment_id}}"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Equipment availability for a period",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/equipment/{{equipment_id}}?start_datetime=2026-12-08T08:00&due_datetime=2026-12-08T12:00",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "equipment",
+                    "{{equipment_id}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "start_datetime",
+                      "value": "2026-12-08T08:00"
+                    },
+                    {
+                      "key": "due_datetime",
+                      "value": "2026-12-08T12:00"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Equipment not found (404)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/equipment/999999",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "equipment",
+                    "999999"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 404', function () { pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            }
           ]
         },
-        "url": { "raw": "{{base_url}}/actions/submit-student-request.php" },
-        "description": "Public multipart request. Select a real JPEG, PNG, or WebP under 5 MB for student_photo. Do not use a real person's image without consent."
-      }
-    },
-    {
-      "name": "Approve request (admin)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
-            { "key": "request_id", "value": "{{request_id}}", "type": "text" },
-            { "key": "decision", "value": "approve", "type": "text" },
-            { "key": "reason", "value": "QA approval", "type": "text" }
+        {
+          "name": "Categories",
+          "item": [
+            {
+              "name": "List categories",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/categories",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "categories"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            }
           ]
         },
-        "url": { "raw": "{{base_url}}/actions/review-request.php" },
-        "description": "Admin-only; request must exist and still be pending. Sign in as demo.admin@example.test first."
-      }
-    },
-    {
-      "name": "Release approved request (admin)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [{ "key": "request_id", "value": "{{request_id}}", "type": "text" }]
-        },
-        "url": { "raw": "{{base_url}}/actions/release-item.php" },
-        "description": "Admin-only; use an approved request with available inventory."
-      }
-    },
-    {
-      "name": "Record return (admin)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
-            { "key": "transaction_id", "value": "{{transaction_id}}", "type": "text" },
-            { "key": "return_datetime", "value": "2027-01-15T12:00", "type": "text" },
-            { "key": "condition", "value": "good", "type": "text" },
-            { "key": "remarks", "value": "Postman QA return", "type": "text" }
+        {
+          "name": "Borrowing Requests",
+          "item": [
+            {
+              "name": "Submit request (201)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/requests",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "requests"
+                  ]
+                },
+                "description": "Instructor token required. Change the dates to a future period.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"purpose\": \"Robotics laboratory exercise\",\n  \"location_room\": \"Room 304 - Engineering Building\",\n  \"start_datetime\": \"2026-12-08T08:00\",\n  \"due_datetime\": \"2026-12-08T12:00\",\n  \"items\": [\n    {\n      \"equipment_id\": \"{{equipment_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('request_id', pm.response.json().data.request_id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Submit request - invalid dates (422)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/requests",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "requests"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"purpose\": \"Test\",\n  \"location_room\": \"Room 1\",\n  \"start_datetime\": \"2026-12-08T12:00\",\n  \"due_datetime\": \"2026-12-08T08:00\",\n  \"items\": [\n    {\n      \"equipment_id\": \"{{equipment_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 422', function () { pm.response.to.have.status(422); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Submit request - too many units (409)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/requests",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "requests"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"purpose\": \"Test\",\n  \"location_room\": \"Room 1\",\n  \"start_datetime\": \"2026-12-08T08:00\",\n  \"due_datetime\": \"2026-12-08T12:00\",\n  \"items\": [\n    {\n      \"equipment_id\": \"{{equipment_id}}\",\n      \"quantity\": 9999\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 409', function () { pm.response.to.have.status(409); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List my requests",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/requests",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "requests"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List my pending requests",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/requests?status=pending",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "requests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "pending"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Request details",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/requests/{{request_id}}",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "{{request_id}}"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            }
           ]
         },
-        "url": { "raw": "{{base_url}}/actions/process-return.php" },
-        "description": "Admin-only; requires a currently borrowed transaction. Use an actual non-future return time."
-      }
+        {
+          "name": "Borrowed Items",
+          "item": [
+            {
+              "name": "My borrowed items",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/my-borrowed-items",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "my-borrowed-items"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Return history",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/return-history",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "return-history"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Announcements",
+          "item": [
+            {
+              "name": "List announcements",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/announcements",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "announcements"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Notifications",
+          "item": [
+            {
+              "name": "List notifications",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/notifications",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                      "const n = pm.response.json().data.notifications; if (n.length) { pm.collectionVariables.set('notification_id', n[0].notification_id); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List unread notifications",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/notifications?unread_only=1",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "notifications"
+                  ],
+                  "query": [
+                    {
+                      "key": "unread_only",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mark notification read",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/notifications/{{notification_id}}/read",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "{{notification_id}}",
+                    "read"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Profile",
+          "item": [
+            {
+              "name": "Get profile",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/profile",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "profile"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update profile",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/profile",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "profile"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"full_name\": \"TechBorrow Demo Instructor\",\n  \"email\": \"{{email}}\",\n  \"department\": \"DEMO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Update profile - invalid (422)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/profile",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "profile"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"full_name\": \"\",\n  \"email\": \"not-an-email\",\n  \"department\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 422', function () { pm.response.to.have.status(422); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Logout (run last)",
+          "item": [
+            {
+              "name": "Logout (revokes token)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/auth/logout",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Revokes the current token. Afterwards protected requests return 401 until you run Login again.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Me after logout - revoked token (401)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{api_base_url}}/auth/me",
+                  "host": [
+                    "{{api_base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Response is the JSON envelope', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.property('success');",
+                      "    pm.expect(json).to.have.property('message');",
+                      "    pm.expect(json).to.have.property('data');",
+                      "});",
+                      "pm.test('Status is 401', function () { pm.response.to.have.status(401); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "JSON REST API for the Android app. Run 'Login (stores token)' first; it saves the token in the collection variable `token`, which every other request sends as `Authorization: Bearer {{token}}`. Use an instructor account for Borrowing Requests and Borrowed Items. Interactive docs: {{base_url}}/api/docs"
+    },
+    {
+      "name": "Web form workflows (session cookies, HTML)",
+      "item": [
+        {
+          "name": "Sign in (form)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{email}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/index.php"
+            },
+            "description": "Public login form. Use the resulting PHP session cookie for following protected page/action requests."
+          }
+        },
+        {
+          "name": "Submit instructor borrowing request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "purpose",
+                  "value": "Postman workflow test",
+                  "type": "text"
+                },
+                {
+                  "key": "location_room",
+                  "value": "QA Lab",
+                  "type": "text"
+                },
+                {
+                  "key": "start_datetime",
+                  "value": "2027-01-15T09:00",
+                  "type": "text"
+                },
+                {
+                  "key": "due_datetime",
+                  "value": "2027-01-15T12:00",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id[]",
+                  "value": "{{equipment_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "quantity[]",
+                  "value": "1",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/actions/submit-request.php"
+            },
+            "description": "Instructor-only. Use future dates and a currently available equipment ID; replace example dates when testing later."
+          }
+        },
+        {
+          "name": "Submit public student request",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "full_name",
+                  "value": "Demo Student",
+                  "type": "text"
+                },
+                {
+                  "key": "student_number",
+                  "value": "DEMO-STU-001",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "demo.student@example.test",
+                  "type": "text"
+                },
+                {
+                  "key": "department",
+                  "value": "DEMO",
+                  "type": "text"
+                },
+                {
+                  "key": "purpose",
+                  "value": "Postman workflow test",
+                  "type": "text"
+                },
+                {
+                  "key": "location_room",
+                  "value": "QA Lab",
+                  "type": "text"
+                },
+                {
+                  "key": "start_datetime",
+                  "value": "2027-01-15T09:00",
+                  "type": "text"
+                },
+                {
+                  "key": "due_datetime",
+                  "value": "2027-01-15T12:00",
+                  "type": "text"
+                },
+                {
+                  "key": "equipment_id[]",
+                  "value": "{{equipment_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "quantity[]",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "photo_consent",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "student_photo",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/actions/submit-student-request.php"
+            },
+            "description": "Public multipart request. Select a real JPEG, PNG, or WebP under 5 MB for student_photo. Do not use a real person's image without consent."
+          }
+        },
+        {
+          "name": "Approve request (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "request_id",
+                  "value": "{{request_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "decision",
+                  "value": "approve",
+                  "type": "text"
+                },
+                {
+                  "key": "reason",
+                  "value": "QA approval",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/actions/review-request.php"
+            },
+            "description": "Admin-only; request must exist and still be pending. Sign in as demo.admin@example.test first."
+          }
+        },
+        {
+          "name": "Release approved request (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "request_id",
+                  "value": "{{request_id}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/actions/release-item.php"
+            },
+            "description": "Admin-only; use an approved request with available inventory."
+          }
+        },
+        {
+          "name": "Record return (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "transaction_id",
+                  "value": "{{transaction_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "return_datetime",
+                  "value": "2027-01-15T12:00",
+                  "type": "text"
+                },
+                {
+                  "key": "condition",
+                  "value": "good",
+                  "type": "text"
+                },
+                {
+                  "key": "remarks",
+                  "value": "Postman QA return",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/actions/process-return.php"
+            },
+            "description": "Admin-only; requires a currently borrowed transaction. Use an actual non-future return time."
+          }
+        }
+      ],
+      "description": "Session-based PHP form endpoints. These handlers redirect and render HTML; they are not JSON REST APIs. Use a disposable test database. Set base_url and sign in before protected requests."
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost/techborrow",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "demo.instructor@example.test",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "BorrowDemo#2026",
+      "type": "string"
+    },
+    {
+      "key": "equipment_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "request_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "transaction_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "api_base_url",
+      "value": "{{base_url}}/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notification_id",
+      "value": "1",
+      "type": "string"
     }
   ]
 }

@@ -7,6 +7,7 @@
 - **Website:** Vercel deployment URL (set in the Vercel project).
 - **Android installer:** `TechBorrow.apk` in the repository root. The login and registration pages link directly to this file, served as a download on Vercel.
 - **API documentation and Postman collection:** `docs/API-AND-POSTMAN.md` and `docs/TechBorrow.postman_collection.json`
+- **Mobile REST API v1:** `/api/v1` (bearer tokens; migration `database/migrations/001_create_api_tokens.sql`), Swagger UI at `/api/docs`, spec `api/openapi.yaml`; setup in `docs/MOBILE-API-SETUP.md` and `docs/SWAGGER-DOCUMENTATION.md`
 - **Testing and QA:** `docs/TechBorrow-QA-Test-Plan.pdf` (30 sample test cases; cases are proposed and marked Not Run until executed).
 - **Presentation:** Open `docs/TechBorrow-Presentation.html` in a browser. Replace the presenter and member placeholders before presenting.
 
@@ -28,9 +29,12 @@ These are predictable, non-production demo credentials. Do not use them on a pub
 2. Put the repository in `C:\xampp\htdocs\techborrow`.
 3. Create a database named `techborrow_db`, then import `database/techborrow_db.sql`.
 4. Optionally import `docs/demo-accounts.sql` to add the sample logins.
-5. Open `http://localhost/techborrow/` and sign in.
-6. Connect the GitHub repository to Vercel and configure production database access for the deployment. Keep database credentials out of Git and use rotated credentials.
-7. `BASE_URL` is `/techborrow` on localhost and empty on the public domain.
+5. Create your own admin account from a terminal (instead of promoting a user in phpMyAdmin):
+   `C:\xampp\php\php.exe scripts\create-admin.php` (run from `C:\xampp\htdocs\techborrow`; it asks for email, name, department and a hidden password).
+   Options: `--generate-password` (prints a strong random password once), `--promote` (make an existing account an admin), `--live` (use the live database, asks you to type LIVE), `--help`.
+6. Open `http://localhost/techborrow/` and sign in.
+7. Connect the GitHub repository to Vercel and configure production database access for the deployment. Keep database credentials out of Git and use rotated credentials.
+8. `BASE_URL` is `/techborrow` on localhost and empty on the public domain.
 
 ## Submission checklist
 
@@ -46,4 +50,4 @@ These are predictable, non-production demo credentials. Do not use them on a pub
 
 ## Scope note
 
-This codebase is a PHP server-rendered web application with HTML form handlers, not a standalone JSON REST API. The Postman collection documents the real HTTP forms and their session-based behavior. Requests generally redirect back to a page and show a flash message; they do not return JSON payloads.
+The web application is a PHP server-rendered app with HTML form handlers; the Postman collection's *Web form workflows* folder documents those session-based forms, which redirect and show flash messages. A separate JSON REST API (`/api/v1`) was added for the Android app as an additional interface; it reuses the same database and business rules and does not change the web workflows.

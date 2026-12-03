@@ -55,9 +55,10 @@ $outputApk = Join-Path $projectRoot 'TechBorrow.apk'
 & $aapt package -f -m -J $generatedRoot -M (Join-Path $PSScriptRoot 'AndroidManifest.xml') -S $resourceRoot -I $androidJar -F $aaptResources
 if ($LASTEXITCODE -ne 0) { throw 'Android resource packaging failed.' }
 
-$sourceFile = Join-Path $sourceRoot 'java\com\techborrow\app\MainActivity.java'
+# Compile MainActivity plus the API integration classes (com.techborrow.app.api.*).
+$sourceFiles = Get-ChildItem (Join-Path $sourceRoot 'java') -Recurse -Filter '*.java' | ForEach-Object { $_.FullName }
 $generatedR = Join-Path $generatedRoot 'com\techborrow\app\R.java'
-& $javac -source 8 -target 8 -classpath $androidJar -d $classesRoot $sourceFile $generatedR
+& $javac -source 8 -target 8 -encoding UTF-8 -classpath $androidJar -d $classesRoot $sourceFiles $generatedR
 if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed.' }
 
 $classFiles = Get-ChildItem $classesRoot -Recurse -Filter '*.class' | ForEach-Object { $_.FullName }

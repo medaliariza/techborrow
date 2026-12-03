@@ -1,0 +1,29 @@
+<?php
+/**
+ * Copy to api/config/api.local.php and adjust. Values here override api/config/api.php.
+ * Keep api.local.php out of version control.
+ */
+
+return [
+    // Force an environment instead of auto-detection:
+    // 'environment' => 'development',
+
+    // Local database (only used in development mode):
+    // 'local_database' => [
+    //     'host' => '127.0.0.1',
+    //     'database' => 'techborrow_db',
+    //     'username' => 'root',
+    //     'password' => '',
+    // ],
+
+    // 'token_ttl_hours' => 24,
+
+    // 'cors' => [
+    //     'production_origins' => ['https://admin.example.edu'],
+    // ],
+
+    // 'docs' => [
+    //     'enabled_in_production' => true,
+    //     'allowed_ips' => ['203.0.113.10'],
+    // ],
+];

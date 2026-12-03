@@ -1,0 +1,1361 @@
+openapi: 3.0.3
+info:
+  title: TechBorrow Mobile REST API
+  version: 1.0.0
+  description: |
+    REST API used by the TechBorrow Android app to talk to the existing TechBorrow PHP backend
+    (equipment borrowing and inventory management). It is an **additional interface**: all
+    business rules (availability, request validation, role permissions) are the same as in the web application.
+
+    ## Authentication
+    1. Call `POST /auth/login` with an active account's email and password.
+    2. Copy `data.token` from the response.
+    3. Send it on every protected request: `Authorization: Bearer <token>`.
+       In Swagger UI press **Authorize** and paste the token (without the word `Bearer`).
+
+    Tokens are random 256-bit values, stored server-side only as SHA-256 hashes, expire after
+    7 days by default (`expires_at`), and are revoked by `POST /auth/logout`.
+    Changing your password through `PUT /profile` revokes your other tokens.
+
+    ## Response envelope
+    Every response is JSON with the same shape:
+    ```json
+    { "success": true, "message": "Equipment retrieved successfully.", "data": { } }
+    { "success": false, "message": "Unauthorized access.", "data": null }
+    ```
+    Validation failures (HTTP 422) also include an `errors` object keyed by field name.
+
+    ## Roles
+    | Role | Access |
+    |---|---|
+    | instructor | Everything: dashboard, equipment, own borrowing requests, own borrowed items/returns, announcements, own notifications, own profile |
+    | admin | Dashboard (system-wide stats), equipment, categories, announcements, own notifications, own profile. Admin workflows (review, release, returns) stay in the web app. |
+    | student | Equipment, categories, announcements, own notifications, own profile. Students submit requests via the public web form (portrait upload), not this API. |
+
+    ## Date-time format
+    Request bodies and query parameters accept `YYYY-MM-DDTHH:MM` (same as the web form),
+    `YYYY-MM-DDTHH:MM:SS`, `YYYY-MM-DD HH:MM` or `YYYY-MM-DD HH:MM:SS`, in server local time.
+    Responses use `YYYY-MM-DDTHH:MM:SS` (server local time, no offset).
+  contact:
+    name: TechBorrow
+servers:
+  - url: ./v1
+    description: Same server that is serving this documentation
+  - url: http://localhost/techborrow/api/v1
+    description: Local XAMPP (browser on the development machine)
+  - url: http://{lanHost}/techborrow/api/v1
+    description: Development machine on the local network (physical Android device)
+    variables:
+      lanHost:
+        default: 192.168.1.10
+        description: LAN IP address of the computer running XAMPP
+  - url: http://10.0.2.2/techborrow/api/v1
+    description: Android emulator alias for the development machine (use from the emulator, not a browser)
+tags:
+  - name: Authentication
+    description: Log in, register an instructor account, log out and identify the current user.
+  - name: Dashboard
+    description: Summary counts and recent activity for the signed-in user.
+  - name: Equipment
+    description: Browse the equipment catalog and check availability.
+  - name: Categories
+    description: Equipment categories.
+  - name: Borrowing Requests
+    description: Instructor borrowing requests (own records only).
+  - name: Borrowed Items
+    description: Equipment currently borrowed and return history (own records only).
+  - name: Announcements
+    description: Announcements published by administrators.
+  - name: Notifications
+    description: Personal notifications (own records only).
+  - name: Profile
+    description: View and update the signed-in user's profile.
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Log in and obtain a bearer token
+      description: |
+        Same rules as the web sign-in page: the email/password must match and the account must be `active`.
+        The plain token is returned only once; store it securely on the device.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: demo.instructor@example.test
+              password: BorrowDemo#2026
+              device_name: Pixel 7 (Android 14)
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LoginData'
+              example:
+                success: true
+                message: Login successful.
+                data:
+                  token: tb_0000000000000000000000000000000000000000000000000000000000000000
+                  token_type: Bearer
+                  expires_at: '2026-12-10T09:15:00'
+                  expires_in: 604800
+                  user:
+                    user_id: 2
+                    full_name: TechBorrow Demo Instructor
+                    email: demo.instructor@example.test
+                    role: instructor
+                    role_label: Instructor
+                    department: DEMO
+                    student_number: null
+                    account_status: active
+                    created_at: '2026-11-02T08:00:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Wrong email/password or inactive account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                message: Invalid login credentials or inactive account.
+                data: null
+        '422':
+          description: Missing email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorEnvelope'
+              example:
+                success: false
+                message: Email and password are required.
+                data: null
+                errors:
+                  password: Password is required.
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register an instructor account
+      description: |
+        Mirrors the public web registration page: creates an **active instructor** account.
+        Password must be at least 6 characters and match `confirm_password`. No token is issued; call `/auth/login` afterwards.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              full_name: Maria Santos
+              email: maria.santos@example.test
+              department: College of Engineering
+              password: Lab-Sample-2026
+              confirm_password: Lab-Sample-2026
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+              example:
+                success: true
+                message: Account created. You can now log in.
+                data:
+                  user_id: 15
+                  full_name: Maria Santos
+                  email: maria.santos@example.test
+                  role: instructor
+                  role_label: Instructor
+                  department: College of Engineering
+                  student_number: null
+                  account_status: active
+                  created_at: '2026-12-03T10:20:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                message: An account with this email already exists.
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorEnvelope'
+              example:
+                success: false
+                message: The given data was invalid.
+                data: null
+                errors:
+                  password: Password must be at least 6 characters long.
+                  confirm_password: Passwords do not match.
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Log out (revoke the current token)
+      operationId: logout
+      responses:
+        '200':
+          description: Token revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              example:
+                success: true
+                message: Logged out. The token has been revoked.
+                data: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get the authenticated user
+      operationId: me
+      responses:
+        '200':
+          $ref: '#/components/responses/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Dashboard summary for the signed-in user
+      description: |
+        **Instructor:** own request/borrow counts, 5 recent requests, 5 recent notifications and 5 announcements
+        (same data as the web instructor dashboard, plus an `overdue` count).
+        **Admin:** system-wide stats from the web admin dashboard, recent requests and announcements.
+        **Student:** 403 (students have no dashboard in the web app).
+      operationId: dashboard
+      responses:
+        '200':
+          description: Dashboard retrieved
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        oneOf:
+                          - $ref: '#/components/schemas/InstructorDashboard'
+                          - $ref: '#/components/schemas/AdminDashboard'
+              examples:
+                instructor:
+                  summary: Instructor dashboard
+                  value:
+                    success: true
+                    message: Dashboard retrieved successfully.
+                    data:
+                      role: instructor
+                      stats: { pending: 1, approved: 1, borrowed: 1, returned: 4, overdue: 0 }
+                      unread_notifications: 2
+                      recent_requests:
+                        - request_id: 42
+                          purpose: Robotics laboratory exercise
+                          location_room: Room 304 - Engineering Building
+                          start_datetime: '2026-12-08T08:00:00'
+                          due_datetime: '2026-12-08T12:00:00'
+                          status: pending
+                          created_at: '2026-12-03T09:30:00'
+                          updated_at: '2026-12-03T09:30:00'
+                      recent_notifications:
+                        - notification_id: 88
+                          title: Borrowing request submitted
+                          message: Your request was submitted and is awaiting admin review.
+                          is_read: false
+                          created_at: '2026-12-03T09:30:00'
+                      announcements:
+                        - announcement_id: 6
+                          title: Equipment room schedule
+                          message: The equipment room is open 7:30 AM - 5:00 PM on weekdays.
+                          created_by_name: TechBorrow Demo Admin
+                          created_at: '2026-12-01T07:45:00'
+                admin:
+                  summary: Admin dashboard
+                  value:
+                    success: true
+                    message: Dashboard retrieved successfully.
+                    data:
+                      role: admin
+                      stats: { total_equipment: 36, available_equipment: 29, pending_requests: 4, overdue: 1, total_users: 58 }
+                      unread_notifications: 0
+                      recent_requests:
+                        - request_id: 42
+                          purpose: Robotics laboratory exercise
+                          location_room: Room 304 - Engineering Building
+                          start_datetime: '2026-12-08T08:00:00'
+                          due_datetime: '2026-12-08T12:00:00'
+                          status: pending
+                          created_at: '2026-12-03T09:30:00'
+                          updated_at: '2026-12-03T09:30:00'
+                          requester_name: TechBorrow Demo Instructor
+                      announcements: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /equipment:
+    get:
+      tags: [Equipment]
+      summary: List equipment
+      description: Non-archived equipment ordered by name, like the web catalog. Any authenticated role.
+      operationId: listEquipment
+      parameters:
+        - name: search
+          in: query
+          description: Matches equipment name, code or category name (max 100 characters).
+          schema: { type: string, maxLength: 100 }
+          example: projector
+        - name: category_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: requestable_only
+          in: query
+          description: When `1`/`true`, only equipment that can currently be requested (not in maintenance, unavailable, damaged).
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Equipment list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Equipment'
+              example:
+                success: true
+                message: Equipment retrieved successfully.
+                data:
+                  - equipment_id: 1
+                    equipment_code: PRJ-001
+                    name: Epson EB-X51 Projector
+                    brand: Epson
+                    model: EB-X51
+                    category: { category_id: 2, name: Projectors }
+                    total_quantity: 3
+                    available_quantity: 2
+                    condition: good
+                    status: available
+                    location: Equipment Room A
+                    photo_url: http://192.168.1.10/techborrow/uploads/equipment/prj-001.jpg
+                    is_requestable: true
+                    updated_at: '2026-11-28T14:02:11'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /equipment/{id}:
+    get:
+      tags: [Equipment]
+      summary: Equipment details and availability
+      description: |
+        Returns one item with an `availability` block computed by the same function the web app uses
+        (`getEffectiveEquipmentAvailability`: total minus approved overlapping requests minus units still out).
+        Without dates, availability is for "now". Pass both `start_datetime` and `due_datetime` to check a period before submitting a request.
+      operationId: getEquipment
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - name: start_datetime
+          in: query
+          schema: { type: string }
+          example: '2026-12-08T08:00'
+        - name: due_datetime
+          in: query
+          schema: { type: string }
+          example: '2026-12-08T12:00'
+      responses:
+        '200':
+          description: Equipment details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EquipmentDetail'
+              example:
+                success: true
+                message: Equipment retrieved successfully.
+                data:
+                  equipment_id: 1
+                  equipment_code: PRJ-001
+                  name: Epson EB-X51 Projector
+                  brand: Epson
+                  model: EB-X51
+                  category: { category_id: 2, name: Projectors }
+                  total_quantity: 3
+                  available_quantity: 2
+                  condition: good
+                  status: available
+                  location: Equipment Room A
+                  photo_url: null
+                  is_requestable: true
+                  updated_at: '2026-11-28T14:02:11'
+                  availability:
+                    start_datetime: '2026-12-08T08:00:00'
+                    due_datetime: '2026-12-08T12:00:00'
+                    available: 2
+                    total: 3
+                    is_available: true
+                    message: ''
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /categories:
+    get:
+      tags: [Categories]
+      summary: List categories
+      description: All categories with the number of non-archived equipment items in each.
+      operationId: listCategories
+      responses:
+        '200':
+          description: Category list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Category'
+              example:
+                success: true
+                message: Categories retrieved successfully.
+                data:
+                  - category_id: 1
+                    name: Microcontrollers
+                    description: Arduino, Raspberry Pi and development boards
+                    equipment_count: 12
+                  - category_id: 2
+                    name: Projectors
+                    description: null
+                    equipment_count: 4
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /requests:
+    get:
+      tags: [Borrowing Requests]
+      summary: List my borrowing requests
+      description: Instructor only. Returns only the signed-in instructor's requests, newest first, with their items.
+      operationId: listRequests
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/RequestStatus'
+      responses:
+        '200':
+          description: Request list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/BorrowingRequest'
+              example:
+                success: true
+                message: Borrowing requests retrieved successfully.
+                data:
+                  - request_id: 42
+                    purpose: Robotics laboratory exercise
+                    location_room: Room 304 - Engineering Building
+                    start_datetime: '2026-12-08T08:00:00'
+                    due_datetime: '2026-12-08T12:00:00'
+                    status: pending
+                    created_at: '2026-12-03T09:30:00'
+                    updated_at: '2026-12-03T09:30:00'
+                    items:
+                      - request_item_id: 77
+                        equipment_id: 5
+                        equipment_code: ARD-UNO-05
+                        equipment_name: Arduino Uno R3 Starter Kit
+                        quantity_requested: 4
+                        quantity_approved: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    post:
+      tags: [Borrowing Requests]
+      summary: Submit a borrowing request
+      description: |
+        Instructor only. Same rules as the web request form:
+        * `purpose`, `location_room`, `start_datetime`, `due_datetime` and at least one item are required;
+        * the start must be before the due date;
+        * the same `equipment_id` listed more than once is merged (quantities are added);
+        * every item must be available for the whole period (otherwise **409**);
+        * the request is created as `pending`; it is **not** an approval or release.
+
+        Submitting a second, identical request is allowed by the existing business rules (pending requests do not reserve stock).
+      operationId: createRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequestBody'
+            example:
+              purpose: Robotics laboratory exercise
+              location_room: Room 304 - Engineering Building
+              start_datetime: '2026-12-08T08:00'
+              due_datetime: '2026-12-08T12:00'
+              items:
+                - equipment_id: 5
+                  quantity: 4
+                - equipment_id: 1
+                  quantity: 1
+      responses:
+        '201':
+          description: Request created (pending admin review)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/BorrowingRequestDetail'
+              example:
+                success: true
+                message: Your request was submitted successfully and is pending admin approval. Submission does not mean the equipment has been approved or released.
+                data:
+                  request_id: 43
+                  purpose: Robotics laboratory exercise
+                  location_room: Room 304 - Engineering Building
+                  start_datetime: '2026-12-08T08:00:00'
+                  due_datetime: '2026-12-08T12:00:00'
+                  status: pending
+                  created_at: '2026-12-03T10:05:00'
+                  updated_at: '2026-12-03T10:05:00'
+                  items:
+                    - request_item_id: 78
+                      equipment_id: 5
+                      equipment_code: ARD-UNO-05
+                      equipment_name: Arduino Uno R3 Starter Kit
+                      quantity_requested: 4
+                      quantity_approved: 0
+                  review: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Not enough equipment available for the selected period
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                message: Requested quantity for Arduino Uno R3 Starter Kit (ARD-UNO-05) exceeds the available quantity of 2 for the selected dates.
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorEnvelope'
+              example:
+                success: false
+                message: Please fill in all request fields and select at least one item.
+                data: null
+                errors:
+                  due_datetime: The start date must be before the due date.
+                  items.0: Each item needs a positive integer equipment_id and quantity.
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /requests/{id}:
+    get:
+      tags: [Borrowing Requests]
+      summary: Get one of my borrowing requests
+      description: Instructor only. Another user's request returns **404** (same as a missing one).
+      operationId: getRequest
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Request details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/BorrowingRequestDetail'
+              example:
+                success: true
+                message: Borrowing request retrieved successfully.
+                data:
+                  request_id: 40
+                  purpose: Networking class demonstration
+                  location_room: ComLab 2
+                  start_datetime: '2026-11-20T13:00:00'
+                  due_datetime: '2026-11-20T17:00:00'
+                  status: approved
+                  created_at: '2026-11-18T10:11:00'
+                  updated_at: '2026-11-19T08:02:00'
+                  items:
+                    - request_item_id: 70
+                      equipment_id: 9
+                      equipment_code: NET-SW-02
+                      equipment_name: Cisco Catalyst 2960 Switch
+                      quantity_requested: 2
+                      quantity_approved: 2
+                  review:
+                    decision: approve
+                    reason: Pick up at Equipment Room A.
+                    reviewed_at: '2026-11-19T08:02:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /my-borrowed-items:
+    get:
+      tags: [Borrowed Items]
+      summary: Equipment I currently have
+      description: Instructor only. One row per item of each transaction that is still out (`borrowed` or `overdue`), earliest due first.
+      operationId: myBorrowedItems
+      responses:
+        '200':
+          description: Borrowed items
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/BorrowedItem'
+              example:
+                success: true
+                message: Borrowed items retrieved successfully.
+                data:
+                  - transaction_id: 31
+                    request_id: 40
+                    equipment_id: 9
+                    equipment_code: NET-SW-02
+                    equipment_name: Cisco Catalyst 2960 Switch
+                    quantity_released: 2
+                    quantity_returned: 0
+                    quantity_outstanding: 2
+                    status: borrowed
+                    is_overdue: false
+                    release_datetime: '2026-11-20T12:45:00'
+                    expected_return_datetime: '2026-12-05T17:00:00'
+                    return_datetime: null
+                    return_condition: null
+                    return_remarks: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /return-history:
+    get:
+      tags: [Borrowed Items]
+      summary: My return history
+      description: Instructor only. Items with at least one recorded return (including partial returns), most recent first.
+      operationId: returnHistory
+      responses:
+        '200':
+          description: Return history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/BorrowedItem'
+              example:
+                success: true
+                message: Return history retrieved successfully.
+                data:
+                  - transaction_id: 25
+                    request_id: 33
+                    equipment_id: 1
+                    equipment_code: PRJ-001
+                    equipment_name: Epson EB-X51 Projector
+                    quantity_released: 1
+                    quantity_returned: 1
+                    quantity_outstanding: 0
+                    status: returned
+                    is_overdue: false
+                    release_datetime: '2026-11-10T07:55:00'
+                    expected_return_datetime: '2026-11-10T17:00:00'
+                    return_datetime: '2026-11-10T16:40:00'
+                    return_condition: good
+                    return_remarks: Returned with carrying case.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /announcements:
+    get:
+      tags: [Announcements]
+      summary: List announcements
+      description: Newest first. Any authenticated role.
+      operationId: listAnnouncements
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      responses:
+        '200':
+          description: Announcements
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Announcement'
+              example:
+                success: true
+                message: Announcements retrieved successfully.
+                data:
+                  - announcement_id: 6
+                    title: Equipment room schedule
+                    message: The equipment room is open 7:30 AM - 5:00 PM on weekdays.
+                    created_by_name: TechBorrow Demo Admin
+                    created_at: '2026-12-01T07:45:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List my notifications
+      operationId: listNotifications
+      parameters:
+        - name: unread_only
+          in: query
+          schema: { type: boolean }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/NotificationList'
+              example:
+                success: true
+                message: Notifications retrieved successfully.
+                data:
+                  unread_count: 1
+                  notifications:
+                    - notification_id: 88
+                      title: Borrowing request submitted
+                      message: Your request was submitted and is awaiting admin review.
+                      is_read: false
+                      created_at: '2026-12-03T09:30:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark a notification as read
+      description: Only the owner's notification can be marked; another user's notification returns 404.
+      operationId: markNotificationRead
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Marked as read
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Notification'
+              example:
+                success: true
+                message: Notification marked as read.
+                data:
+                  notification_id: 88
+                  title: Borrowing request submitted
+                  message: Your request was submitted and is awaiting admin review.
+                  is_read: true
+                  created_at: '2026-12-03T09:30:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /profile:
+    get:
+      tags: [Profile]
+      summary: Get my profile
+      operationId: getProfile
+      responses:
+        '200':
+          $ref: '#/components/responses/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Profile]
+      summary: Update my profile
+      description: |
+        Same rules as the web profile form: `full_name` and a valid unique `email` are required;
+        `department` is required for instructors (ignored for other roles);
+        `new_password` is optional, needs at least 8 characters and must equal `confirm_password`.
+        Changing the password logs out the user's other devices (their tokens are revoked).
+      operationId: updateProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+            example:
+              full_name: TechBorrow Demo Instructor
+              email: demo.instructor@example.test
+              department: College of Engineering
+      responses:
+        '200':
+          $ref: '#/components/responses/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Email already used by another account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+              example:
+                success: false
+                message: That email address is already used by another account.
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorEnvelope'
+              example:
+                success: false
+                message: The given data was invalid.
+                data: null
+                errors:
+                  new_password: New passwords must match and contain at least 8 characters.
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Opaque token (tb_ + 64 hex characters)
+      description: Paste the `data.token` value returned by `POST /auth/login` (without the word "Bearer").
+
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+
+  responses:
+    UserResponse:
+      description: User profile
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/SuccessEnvelope'
+              - type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+          example:
+            success: true
+            message: Profile retrieved successfully.
+            data:
+              user_id: 2
+              full_name: TechBorrow Demo Instructor
+              email: demo.instructor@example.test
+              role: instructor
+              role_label: Instructor
+              department: DEMO
+              student_number: null
+              account_status: active
+              created_at: '2026-11-02T08:00:00'
+    BadRequest:
+      description: Body is not valid JSON
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            success: false
+            message: The request body must be a valid JSON object.
+            data: null
+    Unauthorized:
+      description: Missing, invalid, expired or revoked token (or inactive account)
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+          example: Bearer realm="TechBorrow API", error="invalid_token"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          examples:
+            missing:
+              summary: No Authorization header
+              value:
+                success: false
+                message: 'Authentication token is missing. Send "Authorization: Bearer <token>".'
+                data: null
+            expired:
+              summary: Expired token
+              value:
+                success: false
+                message: Authentication token has expired. Please log in again.
+                data: null
+            revoked:
+              summary: Revoked token (after logout)
+              value:
+                success: false
+                message: Authentication token has been revoked. Please log in again.
+                data: null
+    Forbidden:
+      description: Authenticated, but the role may not use this endpoint
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            success: false
+            message: Your role (student) is not allowed to access this resource.
+            data: null
+    NotFound:
+      description: Resource not found (or not owned by the signed-in user)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            success: false
+            message: Borrowing request not found.
+            data: null
+    ValidationFailed:
+      description: Invalid parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorEnvelope'
+          example:
+            success: false
+            message: The given data was invalid.
+            data: null
+            errors:
+              category_id: Must be a positive integer.
+    ServerError:
+      description: Unexpected server error (details are only written to the server log)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            success: false
+            message: An unexpected server error occurred.
+            data: null
+    ServiceUnavailable:
+      description: Database unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            success: false
+            message: The database is currently unavailable.
+            data: null
+
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: { type: boolean, example: true }
+        message: { type: string }
+        data:
+          nullable: true
+          description: Endpoint-specific payload.
+    ErrorEnvelope:
+      type: object
+      required: [success, message, data]
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string }
+        data:
+          type: object
+          nullable: true
+          example: null
+    ValidationErrorEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ErrorEnvelope'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: object
+              description: Field name -> message. Item errors use keys like `items.0`.
+              additionalProperties: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+        device_name:
+          type: string
+          maxLength: 100
+          description: Optional label shown for this token (e.g. phone model).
+    LoginData:
+      type: object
+      properties:
+        token: { type: string, description: 'Plain bearer token, shown once.' }
+        token_type: { type: string, enum: [Bearer] }
+        expires_at: { type: string, format: date-time }
+        expires_in: { type: integer, description: Seconds until expiry. }
+        user:
+          $ref: '#/components/schemas/User'
+    RegisterRequest:
+      type: object
+      required: [full_name, email, department, password, confirm_password]
+      properties:
+        full_name: { type: string, maxLength: 150 }
+        email: { type: string, format: email, maxLength: 150 }
+        department: { type: string, maxLength: 150 }
+        password: { type: string, format: password, minLength: 6 }
+        confirm_password: { type: string, format: password }
+    UpdateProfileRequest:
+      type: object
+      required: [full_name, email]
+      properties:
+        full_name: { type: string, maxLength: 150 }
+        email: { type: string, format: email, maxLength: 150 }
+        department: { type: string, maxLength: 150, description: Required for instructors. }
+        new_password: { type: string, format: password, minLength: 8, description: Leave empty to keep the current password. }
+        confirm_password: { type: string, format: password }
+    User:
+      type: object
+      properties:
+        user_id: { type: integer }
+        full_name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [instructor, admin, student] }
+        role_label: { type: string, example: Instructor }
+        department: { type: string, nullable: true }
+        student_number: { type: string, nullable: true, description: Only for students (own record). }
+        account_status: { type: string, enum: [active, inactive, suspended] }
+        created_at: { type: string, format: date-time }
+
+    CategoryRef:
+      type: object
+      nullable: true
+      properties:
+        category_id: { type: integer }
+        name: { type: string, nullable: true }
+    Category:
+      type: object
+      properties:
+        category_id: { type: integer }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        equipment_count: { type: integer }
+    Equipment:
+      type: object
+      properties:
+        equipment_id: { type: integer }
+        equipment_code: { type: string }
+        name: { type: string }
+        brand: { type: string, nullable: true }
+        model: { type: string, nullable: true }
+        category:
+          $ref: '#/components/schemas/CategoryRef'
+        total_quantity: { type: integer }
+        available_quantity: { type: integer, description: Stored stock counter (see availability on the details endpoint for a date range). }
+        condition: { type: string, enum: [excellent, good, fair, damaged, maintenance] }
+        status: { type: string, enum: [available, reserved, borrowed, maintenance, unavailable, archived] }
+        location: { type: string, nullable: true }
+        photo_url: { type: string, format: uri, nullable: true }
+        is_requestable: { type: boolean, description: False when in maintenance/unavailable/archived or damaged. }
+        updated_at: { type: string, format: date-time, nullable: true }
+    Availability:
+      type: object
+      properties:
+        start_datetime: { type: string, format: date-time }
+        due_datetime: { type: string, format: date-time }
+        available: { type: integer }
+        total: { type: integer }
+        is_available: { type: boolean }
+        message: { type: string }
+    EquipmentDetail:
+      allOf:
+        - $ref: '#/components/schemas/Equipment'
+        - type: object
+          properties:
+            availability:
+              $ref: '#/components/schemas/Availability'
+
+    RequestStatus:
+      type: string
+      enum: [pending, approved, borrowed, returned, unavailable, cancelled]
+    RequestItem:
+      type: object
+      properties:
+        request_item_id: { type: integer }
+        equipment_id: { type: integer }
+        equipment_code: { type: string }
+        equipment_name: { type: string }
+        quantity_requested: { type: integer }
+        quantity_approved: { type: integer }
+    BorrowingRequest:
+      type: object
+      properties:
+        request_id: { type: integer }
+        purpose: { type: string }
+        location_room: { type: string, description: 'Stored as borrowing_requests.activity_name ("Location / Room" in the web app).' }
+        start_datetime: { type: string, format: date-time }
+        due_datetime: { type: string, format: date-time }
+        status:
+          $ref: '#/components/schemas/RequestStatus'
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time, nullable: true }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestItem'
+    Review:
+      type: object
+      nullable: true
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        reason: { type: string, nullable: true }
+        reviewed_at: { type: string, format: date-time }
+    BorrowingRequestDetail:
+      allOf:
+        - $ref: '#/components/schemas/BorrowingRequest'
+        - type: object
+          properties:
+            review:
+              $ref: '#/components/schemas/Review'
+    CreateRequestBody:
+      type: object
+      required: [purpose, location_room, start_datetime, due_datetime, items]
+      properties:
+        purpose: { type: string, maxLength: 255 }
+        location_room: { type: string, maxLength: 255 }
+        start_datetime: { type: string, example: '2026-12-08T08:00' }
+        due_datetime: { type: string, example: '2026-12-08T12:00' }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [equipment_id, quantity]
+            properties:
+              equipment_id: { type: integer, minimum: 1 }
+              quantity: { type: integer, minimum: 1 }
+
+    BorrowedItem:
+      type: object
+      properties:
+        transaction_id: { type: integer }
+        request_id: { type: integer, nullable: true }
+        equipment_id: { type: integer }
+        equipment_code: { type: string }
+        equipment_name: { type: string }
+        quantity_released: { type: integer }
+        quantity_returned: { type: integer }
+        quantity_outstanding: { type: integer }
+        status: { type: string, enum: [borrowed, returned, overdue] }
+        is_overdue: { type: boolean }
+        release_datetime: { type: string, format: date-time }
+        expected_return_datetime: { type: string, format: date-time }
+        return_datetime: { type: string, format: date-time, nullable: true }
+        return_condition: { type: string, nullable: true, example: good }
+        return_remarks: { type: string, nullable: true }
+
+    Announcement:
+      type: object
+      properties:
+        announcement_id: { type: integer }
+        title: { type: string }
+        message: { type: string }
+        created_by_name: { type: string }
+        created_at: { type: string, format: date-time }
+    Notification:
+      type: object
+      properties:
+        notification_id: { type: integer }
+        title: { type: string }
+        message: { type: string }
+        is_read: { type: boolean }
+        created_at: { type: string, format: date-time }
+    NotificationList:
+      type: object
+      properties:
+        unread_count: { type: integer }
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+
+    InstructorDashboard:
+      type: object
+      properties:
+        role: { type: string, enum: [instructor] }
+        stats:
+          type: object
+          properties:
+            pending: { type: integer }
+            approved: { type: integer }
+            borrowed: { type: integer }
+            returned: { type: integer }
+            overdue: { type: integer }
+        unread_notifications: { type: integer }
+        recent_requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/BorrowingRequest'
+        recent_notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        announcements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Announcement'
+    AdminDashboard:
+      type: object
+      properties:
+        role: { type: string, enum: [admin] }
+        stats:
+          type: object
+          properties:
+            total_equipment: { type: integer }
+            available_equipment: { type: integer }
+            pending_requests: { type: integer }
+            overdue: { type: integer }
+            total_users: { type: integer }
+        unread_notifications: { type: integer }
+        recent_requests:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/BorrowingRequest'
+              - type: object
+                properties:
+                  requester_name: { type: string }
+        announcements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Announcement'

@@ -1,0 +1,26 @@
+# TechBorrow mobile REST API routing (Apache / XAMPP).
+Options -Indexes
+
+<IfModule mod_mime.c>
+    AddType application/yaml .yaml
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Pass the Authorization header to PHP (some CGI/FastCGI setups drop it).
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Swagger UI: /api/docs and /api/docs/
+    RewriteRule ^docs/?$ docs/index.php [L]
+
+    # REST API v1: /api/v1 and /api/v1/<anything> -> api/v1/index.php
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^v1(/.*)?$ v1/index.php [L,QSA]
+</IfModule>
+
+# Internal files are never served directly (they are only included by PHP).
+<FilesMatch "^(bootstrap\.php|.*\.example)$">
+    Require all denied
+</FilesMatch>
