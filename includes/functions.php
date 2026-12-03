@@ -6,8 +6,59 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$requestHost = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
-define('BASE_URL', in_array($requestHost, ['localhost', '127.0.0.1'], true) ? '/techborrow' : '');
+/**
+ * URL path of the TechBorrow folder on this server, without a trailing slash:
+ * '' when installed at the domain root, '/techborrow' when installed in a subfolder.
+ * Worked out from where the running script actually is, so it is correct on XAMPP
+ * (/techborrow), on a server subfolder, and at a domain root (e.g. Vercel).
+ */
+function techborrowDetectBaseUrl(): string
+{
+    $normalize = static function ($path): string {
+        $real = is_string($path) && $path !== '' ? realpath($path) : false;
+        return $real === false ? '' : rtrim(str_replace('\\', '/', $real), '/');
+    };
+    $projectRoot = $normalize(__DIR__ . '/..');
+    $sameStart = static function (string $haystack, string $prefix): bool {
+        return PHP_OS_FAMILY === 'Windows' ? stripos($haystack, $prefix) === 0 : strpos($haystack, $prefix) === 0;
+    };
+    $isSafe = static function (string $base): bool {
+        return $base === '' || preg_match('#^(/[A-Za-z0-9._~-]+)+$#', $base) === 1;
+    };
+
+    // 1) From the running script: SCRIPT_NAME minus the script's path inside the project.
+    $scriptFile = $normalize($_SERVER['SCRIPT_FILENAME'] ?? '');
+    $scriptName = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    if ($projectRoot !== '' && $scriptFile !== '' && $scriptName !== '' && $sameStart($scriptFile, $projectRoot . '/')) {
+        $inside = substr($scriptFile, strlen($projectRoot)); // e.g. /admin/dashboard.php
+        if (strlen($scriptName) >= strlen($inside) && strcasecmp(substr($scriptName, -strlen($inside)), $inside) === 0) {
+            $base = rtrim(substr($scriptName, 0, -strlen($inside)), '/');
+            if ($isSafe($base)) {
+                return $base;
+            }
+        }
+    }
+
+    // 2) From the web server's document root.
+    $documentRoot = $normalize($_SERVER['DOCUMENT_ROOT'] ?? '');
+    if ($projectRoot !== '' && $documentRoot !== '') {
+        if (strcasecmp($projectRoot, $documentRoot) === 0) {
+            return '';
+        }
+        if ($sameStart($projectRoot, $documentRoot . '/')) {
+            $base = substr($projectRoot, strlen($documentRoot));
+            if ($isSafe($base)) {
+                return $base;
+            }
+        }
+    }
+
+    // 3) Previous behaviour: /techborrow on localhost, domain root elsewhere.
+    $requestHost = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+    return in_array($requestHost, ['localhost', '127.0.0.1'], true) ? '/techborrow' : '';
+}
+
+define('BASE_URL', techborrowDetectBaseUrl());
 
 function e($value)
 {

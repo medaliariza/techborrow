@@ -15,6 +15,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/dashboard.php';
 require_once __DIR__ . '/equipment.php';
 require_once __DIR__ . '/requests.php';
+require_once __DIR__ . '/student-requests.php';
 require_once __DIR__ . '/borrowed.php';
 require_once __DIR__ . '/announcements.php';
 require_once __DIR__ . '/notifications.php';
@@ -39,6 +40,10 @@ $routes = [
     ['GET', '/requests', 'apiRequestsIndex'],
     ['POST', '/requests', 'apiRequestsStore'],
     ['GET', '/requests/{id}', 'apiRequestsShow'],
+
+    // Public student borrowing (same flow as student-borrow.php, no account needed).
+    ['GET', '/student-requests/equipment', 'apiStudentEquipmentIndex'],
+    ['POST', '/student-requests', 'apiStudentRequestsStore'],
 
     ['GET', '/my-borrowed-items', 'apiBorrowedItems'],
     ['GET', '/return-history', 'apiReturnHistory'],

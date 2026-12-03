@@ -194,6 +194,17 @@ The "Expired token" check is not part of `t.run()`: it needs a manual `UPDATE ap
 
 ---
 
+### Public student requests (no token)
+
+Same flow and rules as `student-borrow.php` / `actions/submit-student-request.php`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/v1/student-requests/equipment` | Requestable equipment. Add `start_datetime` and `due_datetime` to get `available` units for that period. |
+| POST | `/api/v1/student-requests` | `multipart/form-data`: `full_name`, `student_number`, `email`, `department`, `purpose`, `location_room`, `start_datetime`, `due_datetime`, `photo_consent=1`, `equipment_id[0..]`, `quantity[0..]`, `student_photo` (JPEG/PNG/WebP, max 5 MB). 201 = saved as pending; 409 = not enough units or the email/number belongs to another account; 413 = upload too large; 415 = not multipart; 422 = validation. |
+
+Tested on local XAMPP: list with/without period, 201 submit (photo saved to `uploads/student-faces/`), repeat submission reuses the student, 409 over-quantity, 409 email/number mismatch, 422 duplicate item, 422 non-image photo, 422 missing consent, 415 JSON body.
+
 ## Part 2 — Web form handlers (original, unchanged)
 
 The app uses `/techborrow` on local XAMPP and the domain root on the configured public host. These are PHP page/form routes, not JSON REST endpoints. Successful form posts typically return a redirect (302) to a page that renders a flash message. PHP session cookies are used for authenticated pages: use the same Postman cookie jar and sign in before protected requests. Role checks redirect unauthorized users rather than returning a JSON 401/403.

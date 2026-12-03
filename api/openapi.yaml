@@ -62,6 +62,8 @@ tags:
     description: Equipment categories.
   - name: Borrowing Requests
     description: Instructor borrowing requests (own records only).
+  - name: Student Requests
+    description: Public student borrowing form (no account or token), same flow as student-borrow.php.
   - name: Borrowed Items
     description: Equipment currently borrowed and return history (own records only).
   - name: Announcements
@@ -683,6 +685,96 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /student-requests/equipment:
+    get:
+      tags: [Student Requests]
+      summary: Equipment a student can request
+      description: Public. The same list as the website's student form (status not maintenance, unavailable or archived). When both dates are sent, `available` is the number of free units for that period; otherwise it is null.
+      operationId: studentEquipment
+      security: []
+      parameters:
+        - name: start_datetime
+          in: query
+          schema: { type: string, example: '2027-01-10T08:00' }
+        - name: due_datetime
+          in: query
+          schema: { type: string, example: '2027-01-10T12:00' }
+      responses:
+        '200':
+          description: Equipment list
+          content:
+            application/json:
+              example:
+                success: true
+                message: Equipment retrieved successfully.
+                data:
+                  - equipment_id: 2
+                    equipment_code: ARD-001
+                    name: Arduino Uno R3 Starter Kit
+                    available: 5
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /student-requests:
+    post:
+      tags: [Student Requests]
+      summary: Submit a student borrowing request
+      description: >-
+        Public, multipart/form-data. Same rules as actions/submit-student-request.php: every field required,
+        start before due, each equipment item once, quantity within availability, portrait JPEG/PNG/WebP up to 5 MB,
+        photo_consent = 1. An existing student record is reused only when both student number and email match.
+        The request is saved as pending for admin review.
+      operationId: studentRequestStore
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [full_name, student_number, email, department, purpose, location_room, start_datetime, due_datetime, photo_consent, 'equipment_id[0]', 'quantity[0]', student_photo]
+              properties:
+                full_name: { type: string, maxLength: 150 }
+                student_number: { type: string, maxLength: 50 }
+                email: { type: string, format: email, maxLength: 150 }
+                department: { type: string, maxLength: 150 }
+                purpose: { type: string, maxLength: 255 }
+                location_room: { type: string, maxLength: 255 }
+                start_datetime: { type: string, example: '2027-01-10T08:00' }
+                due_datetime: { type: string, example: '2027-01-10T12:00' }
+                photo_consent: { type: string, enum: ['1'] }
+                'equipment_id[0]': { type: integer, example: 2 }
+                'quantity[0]': { type: integer, example: 1 }
+                student_photo: { type: string, format: binary }
+      responses:
+        '201':
+          description: Request saved as pending
+          content:
+            application/json:
+              example:
+                success: true
+                message: Request #14 submitted. An administrator will review it and mark it approved or unavailable.
+                data:
+                  request_id: 14
+                  status: pending
+                  start_datetime: '2027-01-10T08:00:00'
+                  due_datetime: '2027-01-10T12:00:00'
+                  items:
+                    - request_item_id: 20
+                      equipment_id: 2
+                      equipment_code: ARD-001
+                      equipment_name: Arduino Uno R3 Starter Kit
+                      quantity_requested: 1
+                      quantity_approved: 0
+        '409':
+          description: Not enough units for the period, or the email / student number belongs to a different account.
+        '413':
+          description: Upload too large for the server.
+        '415':
+          description: Not sent as multipart/form-data.
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
 
   /my-borrowed-items:
     get:
