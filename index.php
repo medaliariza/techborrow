@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <a class="btn btn-outline-primary btn-sm" href="student-borrow.php">Student? Request equipment</a>
                 </div>
                 <div class="mt-2 text-center">
-                    <a class="btn btn-outline-secondary btn-sm" href="<?php echo BASE_URL; ?>/TechBorrow.apk">Download TechBorrow for Android</a>
+                    <a class="btn btn-outline-secondary btn-sm" href="<?php echo BASE_URL; ?>/TechBorrow-v1.0.0.apk">Download TechBorrow for Android</a>
                     <div class="form-text">Download on an Android phone, then open the file from Downloads and confirm installation. APK files cannot be installed on Windows, iPhone, or iPad.</div>
                 </div>
 
