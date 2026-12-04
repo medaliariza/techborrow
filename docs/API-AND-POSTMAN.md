@@ -205,6 +205,33 @@ Same flow and rules as `student-borrow.php` / `actions/submit-student-request.ph
 
 Tested on local XAMPP: list with/without period, 201 submit (photo saved to `uploads/student-faces/`), repeat submission reuses the student, 409 over-quantity, 409 email/number mismatch, 422 duplicate item, 422 non-image photo, 422 missing consent, 415 JSON body.
 
+### Admin endpoints (role admin)
+
+Each mirrors an admin web page / form handler with the same rules, messages, notifications and audit log entries.
+
+| Method | Path | Web equivalent |
+|---|---|---|
+| GET | `/api/v1/admin/equipment?sort=&direction=` | admin/equipment.php (includes archived) |
+| POST | `/api/v1/admin/equipment` | manage-equipment.php create (JSON, or multipart with `photo`) |
+| POST | `/api/v1/admin/equipment/{id}` | manage-equipment.php update (POST so a photo can be uploaded; `remove_photo=1`) |
+| DELETE | `/api/v1/admin/equipment/{id}` | manage-equipment.php delete (archives when history exists) |
+| POST | `/api/v1/admin/categories` | manage-category.php |
+| GET | `/api/v1/admin/requests?status=` | admin/requests.php (`approved` = release list) |
+| GET | `/api/v1/admin/requests/{id}` | admin/request-details.php (+ availability per item) |
+| GET | `/api/v1/admin/requests/{id}/photo` | admin/student-photo.php (image bytes) |
+| POST | `/api/v1/admin/requests/{id}/review` | review-request.php (`decision`: approve/reject, `reason`) |
+| POST | `/api/v1/admin/requests/{id}/release` | release-item.php |
+| GET | `/api/v1/admin/returns` | admin/returns.php (`server_now` + `transactions`) |
+| POST | `/api/v1/admin/returns/{transaction_id}` | process-return.php (`condition`, `return_datetime`, `remarks`) |
+| GET/POST | `/api/v1/admin/maintenance` | admin/maintenance.php, manage-maintenance.php create; report filters `status`, `from`, `to` |
+| PUT | `/api/v1/admin/maintenance/{id}` | manage-maintenance.php update |
+| GET | `/api/v1/admin/users` | admin/users.php |
+| PUT | `/api/v1/admin/users/{id}/status` | update-user-status.php (also revokes that user's app tokens when not active) |
+| GET | `/api/v1/admin/reports?period=weekly\|monthly` | admin/reports.php |
+| POST/PUT/DELETE | `/api/v1/admin/announcements[/{id}]` | create-announcement.php |
+
+Tested on local MySQL (66 checks) and on SQLite with the PHP built-in server (34 checks): role blocks (401/403), every validation error, approve/reject/release/return state rules, stock changes, archive vs delete, notifications, token revocation on deactivation, reports and announcements. Static SQLite query check: 228/228.
+
 ## Part 2 — Web form handlers (original, unchanged)
 
 The app uses `/techborrow` on local XAMPP and the domain root on the configured public host. These are PHP page/form routes, not JSON REST endpoints. Successful form posts typically return a redirect (302) to a page that renders a flash message. PHP session cookies are used for authenticated pages: use the same Postman cookie jar and sign in before protected requests. Role checks redirect unauthorized users rather than returning a JSON 401/403.

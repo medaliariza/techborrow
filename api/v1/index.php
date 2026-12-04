@@ -16,6 +16,7 @@ require_once __DIR__ . '/dashboard.php';
 require_once __DIR__ . '/equipment.php';
 require_once __DIR__ . '/requests.php';
 require_once __DIR__ . '/student-requests.php';
+require_once __DIR__ . '/admin.php';
 require_once __DIR__ . '/borrowed.php';
 require_once __DIR__ . '/announcements.php';
 require_once __DIR__ . '/notifications.php';
@@ -55,6 +56,29 @@ $routes = [
 
     ['GET', '/profile', 'apiProfileShow'],
     ['PUT', '/profile', 'apiProfileUpdate'],
+
+    // Admin (role admin only) - same rules as the admin web pages.
+    ['GET', '/admin/equipment', 'apiAdminEquipmentIndex'],
+    ['POST', '/admin/equipment', 'apiAdminEquipmentCreate'],
+    ['POST', '/admin/equipment/{id}', 'apiAdminEquipmentUpdate'],
+    ['DELETE', '/admin/equipment/{id}', 'apiAdminEquipmentDelete'],
+    ['POST', '/admin/categories', 'apiAdminCategoryCreate'],
+    ['GET', '/admin/requests', 'apiAdminRequestsIndex'],
+    ['GET', '/admin/requests/{id}', 'apiAdminRequestsShow'],
+    ['GET', '/admin/requests/{id}/photo', 'apiAdminRequestPhoto'],
+    ['POST', '/admin/requests/{id}/review', 'apiAdminRequestReview'],
+    ['POST', '/admin/requests/{id}/release', 'apiAdminRequestRelease'],
+    ['GET', '/admin/returns', 'apiAdminReturnsIndex'],
+    ['POST', '/admin/returns/{id}', 'apiAdminReturnProcess'],
+    ['GET', '/admin/maintenance', 'apiAdminMaintenanceIndex'],
+    ['POST', '/admin/maintenance', 'apiAdminMaintenanceCreate'],
+    ['PUT', '/admin/maintenance/{id}', 'apiAdminMaintenanceUpdate'],
+    ['GET', '/admin/users', 'apiAdminUsersIndex'],
+    ['PUT', '/admin/users/{id}/status', 'apiAdminUserStatus'],
+    ['GET', '/admin/reports', 'apiAdminReports'],
+    ['POST', '/admin/announcements', 'apiAdminAnnouncementCreate'],
+    ['PUT', '/admin/announcements/{id}', 'apiAdminAnnouncementUpdate'],
+    ['DELETE', '/admin/announcements/{id}', 'apiAdminAnnouncementDelete'],
 ];
 
 function apiResolvePath(): string

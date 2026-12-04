@@ -70,6 +70,8 @@ tags:
     description: Announcements published by administrators.
   - name: Notifications
     description: Personal notifications (own records only).
+  - name: Admin
+    description: Admin only. Same rules, messages, notifications and audit entries as the admin web pages.
   - name: Profile
     description: View and update the signed-in user's profile.
 
@@ -1035,6 +1037,505 @@ paths:
                 errors:
                   new_password: New passwords must match and contain at least 8 characters.
 
+  /admin/equipment:
+    get:
+      tags: [Admin]
+      summary: All equipment incl. archived
+      description: >-
+        Sort like admin/equipment.php.
+      parameters:
+        - name: sort
+          in: query
+          schema: { type: string }
+        - name: direction
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin]
+      summary: Add equipment
+      description: >-
+        Code must be unique; total quantity 1; damaged/maintenance condition starts in maintenance. JSON, or multipart with photo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                equipment_code: { type: string }
+                name: { type: string }
+                category_id: { type: integer }
+                condition: { type: string, enum: [excellent, good, fair, damaged, maintenance] }
+                brand: { type: string }
+                model: { type: string }
+                serial_number: { type: string }
+                remove_photo: { type: string, enum: ['1'] }
+                photo: { type: string, format: binary }
+      responses:
+        '201':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /admin/equipment/{id}:
+    post:
+      tags: [Admin]
+      summary: Update equipment
+      description: >-
+        POST (not PUT) so a photo can be uploaded as multipart.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                equipment_code: { type: string }
+                name: { type: string }
+                category_id: { type: integer }
+                condition: { type: string, enum: [excellent, good, fair, damaged, maintenance] }
+                brand: { type: string }
+                model: { type: string }
+                serial_number: { type: string }
+                remove_photo: { type: string, enum: ['1'] }
+                photo: { type: string, format: binary }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [Admin]
+      summary: Delete equipment
+      description: >-
+        Deletes, or archives when the item has request, borrow, return or maintenance history.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/categories:
+    post:
+      tags: [Admin]
+      summary: Add category
+      description: >-
+        Name up to 100 chars, unique; description up to 1000.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '201':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /admin/requests:
+    get:
+      tags: [Admin]
+      summary: All borrowing requests
+      description: >-
+        Newest first, with requester. Filter by status (approved = release list).
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/requests/{id}:
+    get:
+      tags: [Admin]
+      summary: Request details
+      description: >-
+        Requester, items with availability for the period, review, transaction, actual return time.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/requests/{id}/photo:
+    get:
+      tags: [Admin]
+      summary: Student portrait
+      description: >-
+        Image bytes (JPEG/PNG/WebP). 404 when the request has no photo.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/requests/{id}/review:
+    post:
+      tags: [Admin]
+      summary: Approve or reject
+      description: >-
+        Pending only; approval re-checks availability (409). Notifies the requester.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                reason: { type: string }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /admin/requests/{id}/release:
+    post:
+      tags: [Admin]
+      summary: Release equipment
+      description: >-
+        Approved only; reduces stock; creates the borrow transaction; notifies.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/returns:
+    get:
+      tags: [Admin]
+      summary: Transactions awaiting return
+      description: >-
+        Earliest due first, with server_now for the return form default.
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/returns/{id}:
+    post:
+      tags: [Admin]
+      summary: Record a return
+      description: >-
+        Return time not in the future (server clock). Good returns stock; other conditions move the item to maintenance.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                condition: { type: string, enum: [good, damaged, incomplete, maintenance] }
+                remarks: { type: string }
+                return_datetime: { type: string, example: '2026-12-04T10:30' }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /admin/maintenance:
+    get:
+      tags: [Admin]
+      summary: Maintenance records
+      description: >-
+        Filters as on the report page.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string }
+        - name: to
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin]
+      summary: Log maintenance
+      description: >-
+        
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                equipment_id: { type: integer }
+                issue_description: { type: string }
+                status: { type: string, enum: [reported, in_progress, completed] }
+                assigned_to: { type: string }
+      responses:
+        '201':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /admin/maintenance/{id}:
+    put:
+      tags: [Admin]
+      summary: Update maintenance
+      description: >-
+        Completed sets completed_at once.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                equipment_id: { type: integer }
+                issue_description: { type: string }
+                status: { type: string }
+                assigned_to: { type: string }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: All users
+      description: >-
+        No password hashes.
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users/{id}/status:
+    put:
+      tags: [Admin]
+      summary: Change account status
+      description: >-
+        Not your own account. Inactive/suspended also revokes app tokens.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                account_status: { type: string, enum: [active, inactive, suspended] }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /admin/reports:
+    get:
+      tags: [Admin]
+      summary: Reports
+      description: >-
+        Inventory and borrowing summary, equipment status counts, request trend.
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/announcements:
+    post:
+      tags: [Admin]
+      summary: Publish announcement
+      description: >-
+        
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                message: { type: string }
+      responses:
+        '201':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /admin/announcements/{id}:
+    put:
+      tags: [Admin]
+      summary: Edit announcement
+      description: >-
+        
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                message: { type: string }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [Admin]
+      summary: Delete announcement
+      description: >-
+        
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
